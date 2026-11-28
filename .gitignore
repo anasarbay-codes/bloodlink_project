@@ -22,3 +22,5 @@ backend/src/main/resources/application-local.properties
 # Operating system
 .DS_Store
 Thumbs.db
+#docs
+/docs/
