@@ -1,6 +1,6 @@
 # BloodLink — Cahier de conception fonctionnelle et technique
 
-**Version 1.0 — 28 novembre 2026 | Document de référence pour l’équipe**
+**Version 1.1 — 6 décembre 2026 | Document de référence pour l’équipe**
 
 > Statut : architecture cible proposée, non encore implémentée ni testée. Les diagrammes Mermaid sont intégrés au Markdown et peuvent être affichés sur GitHub. Les décisions médicales, institutionnelles et réglementaires doivent être validées avant un déploiement réel.
 
@@ -864,6 +864,14 @@ Les droits USER sont indépendants du mode affiché. Toutes les opérations excl
 
 Avant production au Maroc, faire vérifier les obligations relatives aux données personnelles et de santé, aux transferts de données vers les fournisseurs externes, à la conservation et aux formalités auprès des organismes compétents. Aucun avis juridique n'est établi ici.
 
+### 9.5 Révocation et cycle de vie des comptes
+
+La validation hors ligne d'un JWT signé ne constate pas nécessairement la révocation d'une session ou la suppression d'une identité chez Clerk avant l'expiration du jeton. La déconnexion purge l'état privé du navigateur, mais ne garantit pas à elle seule le rejet immédiat d'une copie d'un JWT encore valide. Aucun délai de révocation immédiate externe n'est promis dans le MVP.
+
+Le statut MySQL doit être contrôlé à chaque opération protégée : une suspension locale bloque l'opération suivante, y compris pour ADMIN, même si le JWT n'a pas expiré. Une nouvelle tentative d'onboarding ne réactive pas un compte existant et le switch ne change pas son statut. Les connexions privées éventuelles doivent également appliquer la politique de suspension et être fermées lorsqu'elle est détectée.
+
+Sans webhook obligatoire, l'onboarding seul ne synchronise pas suppressions, révocations ou modifications d'identité externes. Le plan doit définir une procédure opérateur de rapprochement (identité externe vérifiée, suspension locale si nécessaire, contrôle du résultat) et préciser les limites de détection entre deux rapprochements. Aucun effacement en cascade des historiques ni réactivation automatique sur présentation d'un ancien jeton. Si une invalidation externe plus rapide devient requise, évaluer une vérification en ligne ou des événements Clerk signés, idempotents et rejouables ; ce mécanisme supplémentaire ne fait pas partie de D04. La procédure devra être validée sur l'instance Clerk de développement.
+
 ## 10. Organisation du code
 
 ### 10.1 Backend (package existant `com.blood.bloodlink`)
@@ -1096,14 +1104,42 @@ Chaque fonctionnalité doit avoir un responsable, un reviewer, des critères d'a
 
 ## 14. Décisions et références
 
-### 14.1 Décisions proposées et points à confirmer
+### 14.1 Décisions validées et points à confirmer
+
+Les décisions suivantes sont validées par la demande du 6 décembre 2026. Elles remplacent les statuts « proposition » antérieurs pour l'identité et les utilisateurs uniquement. Comportements et critères : [spécification 001-user-auth](../specs/001-user-auth/spec.md). Elles ne constituent pas une intégration déjà réalisée.
+
+| ID | Décision validée |
+|---|---|
+| D01 | Spring Security OAuth2 Resource Server vérifie les JWT Clerk ; aucune génération locale de JWT d'authentification |
+| D02 | Table `users` avec identifiant local et `clerk_id` unique, dérivé du `sub` validé |
+| D03 | Rôles USER/ADMIN stockés dans MySQL, USER par défaut ; base locale source de vérité du rôle et du statut |
+| D04 | Création du compte local lors de l'onboarding idempotent, sans webhook obligatoire |
+| D05 | Mode actif DONOR/REQUESTER persistant dans MySQL, indépendant des permissions |
+| D06 | Attribution ADMIN contrôlée côté serveur ; premier ADMIN provisionné par un opérateur autorisé, jamais par inscription publique |
+| D07 | Composants préconstruits Clerk SignUp, SignIn et UserButton, évolutifs et personnalisables |
+| D08 | MySQL 8 pour le MVP |
+
+Contraintes associées : React récupère les jetons via le SDK Clerk ; Axios transmet un jeton valide dans `Authorization: Bearer`. Clerk crée et signe les jetons. Vérifier signature, issuer exact, expiration, not-before, authorized party et audience selon la configuration Clerk réelle ; documenter les valeurs attendues et la politique des claims absents au plan, sans inventer d'audience. L'identité vient du `sub` validé ; jamais d'un identifiant ou rôle fourni par le navigateur. Vérifier côté backend autorisations, propriété et statut pour chaque opération protégée ; pour ce lot, aucun cache de droits ne doit contourner une suspension lors de l'opération suivante. CORS limité aux origines autorisées. Aucun mot de passe ni JWT dans MySQL, aucun stockage manuel de JWT dans localStorage, aucun secret dans le frontend, Git ou les logs.
+
+#### Rapprochement documentaire et points pour le plan
+
+- `GET /api/users/me`, `POST /api/users/onboarding` et `PATCH /api/users/me/mode` correspondent aux sections 7 et 8 : aucune divergence de route ni modification du contrat ici. Confirmer payloads, statuts de répétition/concurrence et erreurs au plan ; distinguer compte absent (`404 PROFILE_NOT_FOUND` proposé) et panne.
+- L'exemple d'onboarding utilise `displayName`, alors que la demande propose prénom et nom dans SignUp. Le plan définira source et restitution sans nouvelle saisie obligatoire injustifiée. Vérification d'email et récupération du mot de passe recommandées sont retenues dans la recette MVP.
+- La matrice 9.2 réserve opérations USER et switch aux USER ; ADMIN a un espace séparé. Cette séparation est conservée, aucun héritage automatique des droits USER n'est ajouté. ADMIN conserve son mode stocké sans que celui-ci accorde un droit métier.
+- Le README mentionne Hospital et MySQL/MariaDB ; pour ce lot, retenir compte unique USER/ADMIN, deux modes et MySQL 8. Aucun rôle Hospital ajouté. Le README reste inchangé à cette étape.
+- Au commit local `c2837821c2f02490c0aa2e594659556d78c25777`, Clerk et JJWT sont déclarés, OAuth2 Resource Server absent. SecurityConfig, CorsConfig, JwtService et JwtAuthenticationFilter sont vides ; Role est aussi une classe vide. Le frontend reste le squelette Vite, sans intégration Clerk effective. Axios utilise `VITE_API_URL` alors que la section 11 propose `VITE_API_BASE_URL`. Des configurations JWT locales subsistent. Ces écarts sont à traiter au plan puis à l'implémentation, sans modification applicative ici.
+- Versions, résolution des dépendances, compilation et configuration Clerk réelle restent à vérifier ; aucune incompatibilité effective n'est établie par la lecture seule.
+- Définir procédure opérateur et traçabilité, réponse minimale au compte suspendu et rapprochement du cycle de vie externe (9.5). Aucune migration ni commande de provisionnement exécutée ici.
+- Validation future : tests unitaires rôle/mode, validation et idempotence ; intégration MySQL 8 pour unicité/concurrence ; sécurité pour JWT absents/expirés/falsifiés, mauvais issuer, nbf, azp/audience selon politique réelle, propriété, escalade et suspension ; recette Clerk de développement pour inscription, vérification, récupération, connexion, switch et déconnexion. Vérifier rotation des clés et absence de fuite intercomptes. Aucun de ces tests exécuté pendant la spécification.
+
+Les autres décisions métier conservent leur statut antérieur :
 
 | Décision | Statut |
 |---|---|
 | Clerk pour l'authentification | Confirmé par l'utilisateur |
 | React / Spring Boot / MySQL ou MariaDB / STOMP / Leaflet | Stack fourni |
-| Compte unique, deux modes, admin séparé | Recommandation discutée ; adoption à confirmer par équipe |
-| MySQL 8 plutôt que MariaDB | Proposition pour un SQL concret |
+| Compte unique, deux modes, admin séparé | Validé pour ce lot ; D02–D06 et matrice 9.2 |
+| MySQL 8 plutôt que MariaDB | Validé : D08 |
 | Demandeur particulier et non forcément patient | Hypothèse issue du Stack ; README initial mentionne Hospital |
 | Centre vérifié, modération avant publication | Proposition de sûreté et de confiance |
 | Institution distincte et confirmation réelle | À définir avec partenaire ; pas de protocole légal vérifié |
