@@ -29,3 +29,9 @@ Plateforme de don de sang géolocalisé en urgence.
 - Real-time notifications
 - Request acceptance and locking
 - Administration dashboard
+
+## Développement local de l’authentification
+
+Configurer les deux fichiers privés .env à partir des exemples backend et frontend, puis suivre
+[le guide de démarrage et de recette](specs/001-user-auth/quickstart.md).
+Le profil test utilise exclusivement la base locale bloodlink_auth_test.
