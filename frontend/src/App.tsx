@@ -1,14 +1,18 @@
+import { SignIn, SignUp } from '@clerk/react'
+import { Link, Route, Routes } from 'react-router-dom'
+import AuthBoundary from './auth/AuthBoundary'
 import { useState } from 'react'
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
 import './App.css'
 
-function App() {
+function Home() {
   const [count, setCount] = useState(0)
 
   return (
     <>
+      <nav aria-label="Compte"><Link to="/account">Mon espace BloodLink</Link></nav>
       <section id="center">
         <div className="hero">
           <img src={heroImg} className="base" width="170" height="179" alt="" />
@@ -119,4 +123,11 @@ function App() {
   )
 }
 
-export default App
+export default function App() {
+  return <Routes>
+    <Route path="/" element={<Home />} />
+    <Route path="/sign-in/*" element={<SignIn routing="path" path="/sign-in" forceRedirectUrl="/account" />} />
+    <Route path="/sign-up/*" element={<SignUp routing="path" path="/sign-up" forceRedirectUrl="/account" />} />
+    <Route path="/account" element={<AuthBoundary />} />
+  </Routes>
+}
