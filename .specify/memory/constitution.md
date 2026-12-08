@@ -1,134 +1,64 @@
-<!--
-Sync Impact Report
-Version change: unversioned scaffold -> 1.0.0 (initial project-specific constitution)
-Modified principles:
-- PRINCIPLE_1_NAME placeholder -> I. Domain Integrity and Donor Safety
-- PRINCIPLE_2_NAME placeholder -> II. Secure Identity and Privacy
-- PRINCIPLE_3_NAME placeholder -> III. Layered Architecture and Simplicity
-- PRINCIPLE_4_NAME placeholder -> IV. Durable Data and History
-- PRINCIPLE_5_NAME placeholder -> V. Verified Quality and Incremental Change
-Added sections: Project Baseline and Technical Constraints; Development Workflow and Quality Gates
-Removed sections: none
-Follow-up TODO: confirm the original ratification date.
--->
-
 # BloodLink Constitution
 
 ## Core Principles
 
-### I. Domain Integrity and Donor Safety
-BloodLink MUST support one user account in both donor and requester modes; changing a mode
-MUST NOT revoke existing commitments or change donor availability. Hospitals are not direct
-platform actors. BloodLink coordinates potential donors and requests but MUST NOT replace
-authorized transfusion centers, confirm clinical compatibility, or facilitate direct blood
-exchange between individuals. A donation MUST proceed through the applicable authorized
-transfusion-center process. Rationale: platform matching is not a medical decision or a
-substitute for Morocco's authorized donation process.
+### I. MVP simple et borné
 
-### II. Secure Identity and Privacy
-The backend MUST validate Clerk-issued authentication tokens and MUST enforce authorization
-and resource ownership on every protected operation; frontend checks are not authorization.
-All inputs MUST be validated at the server boundary. Personal, health-related, and location
-data MUST be minimized, access-controlled, and disclosed only for a defined platform need.
-Credentials and API keys MUST NOT be committed or exposed; sensitive configuration MUST use
-environment variables or an approved secret manager.
+Le projet DOIT privilégier un monolithe existant React/Spring Boot, le développement en binôme
+et les fonctionnalités essentielles à la démonstration du 11 décembre 2026 inclus.
+Aucune fonctionnalité optionnelle ne DOIT retarder les parcours de sécurité obligatoires.
+Les décisions D01–D08 validées DOIVENT être respectées ; un changement exige un blocage réel
+et une décision explicite documentée.
 
-### III. Layered Architecture and Simplicity
-The application MUST retain Spring Boot on the backend and React with TypeScript on the
-frontend. Frontend-backend communication MUST use REST APIs with shared, documented
-contracts. Backend responsibilities MUST remain separated across controllers, services,
-repositories, entities, and DTOs; frontend components MUST be reusable where reuse improves
-consistency. Changes MUST follow SOLID principles, established naming conventions, and
-centralized exception handling. WebSocket with STOMP MAY be used when a concrete real-time
-need justifies it, such as private notifications. Redis MUST NOT be introduced without a
-documented requirement, alternatives review, and explicit design approval.
+### II. Identité et autorisations contrôlées
 
-### IV. Durable Data and History
-The existing database technology MUST be preserved unless an approved decision includes a
-data-preserving migration plan. Schema changes MUST use versioned database migrations,
-preserve existing data, maintain referential integrity, and define appropriate constraints
-and relationships. Business entities MUST be logically deleted rather than physically
-deleted. Blood requests and their status history MUST remain available as historical
-records; deletion or anonymization of personal data MUST follow approved retention and
-privacy requirements without erasing business history.
+Clerk DOIT fournir l'identité ; le backend DOIT valider les JWT avec OAuth2 Resource Server.
+Le sub validé DOIT être la source d'identité. MySQL DOIT faire autorité pour USER/ADMIN
+et le statut du compte. Le mode DONOR/REQUESTER ne DOIT pas être une permission.
+Autorisations, propriété et suspension DOIVENT être contrôlées côté serveur.
+Aucun utilisateur ne DOIT pouvoir s'attribuer ADMIN.
 
-### V. Verified Quality and Incremental Change
-Changes MUST be tested at the risk-appropriate level. Critical business rules, authentication
-and authorization, REST endpoints, and frontend-backend integration MUST have tests or
-documented verification. API contract changes MUST be coordinated across frontend and backend.
-Contributors MUST extend the existing application incrementally, reuse suitable components
-and services, and identify architectural inconsistencies before proposing structural changes.
-The application MUST NOT be rebuilt from scratch as a substitute for understanding its
-current behavior.
+### III. Unicité et intégrité
 
-## Project Baseline and Technical Constraints
+Un compte local unique DOIT correspondre à chaque identité Clerk. L'onboarding DOIT rester
+idempotent, y compris en concurrence, sans écrasement d'un compte existant.
+Le switch DOIT conserver identité, session, rôle et données métier ; le mode DOIT être durable.
+Les migrations futures DOIVENT être versionnées et ne pas supprimer les données existantes.
 
-This constitution establishes governance and target constraints; it does not assert that
-every target is already implemented.
+### IV. Confidentialité et secrets
 
-**Observed repository baseline**
+Les mots de passe et JWT ne DOIVENT pas être stockés dans MySQL ; les JWT ne DOIVENT pas
+être stockés manuellement dans localStorage. Aucun secret ne DOIT être publié dans le client,
+Git ou les logs. CORS DOIT être limité aux origines autorisées. Déconnexion et changement
+d'identité DOIVENT nettoyer les données privées et fermer les connexions liées au compte.
 
-- The backend build declares Spring Boot, Java 17, JPA, Spring Security, WebSocket support,
-  and both MySQL and PostgreSQL drivers. The active development datasource is configured
-  for MySQL. The shared JPA configuration currently sets Hibernate schema auto-update,
-  which does not meet the versioned-migration rule for governed schema changes.
-- The frontend is a React and TypeScript Vite application and declares Clerk and STOMP
-  client dependencies.
-- Backend configuration currently includes local JWT settings, while the checked-in
-  security and JWT service classes are placeholders. Dependency declarations and
-  configuration are not proof that Clerk token validation or authorization is complete.
-- The README lists hospitals as actors and describes JWT security. The architecture document
-  instead records Clerk and a single user with donor/requester modes; this constitution
-  adopts the latter as the project direction and treats the README discrepancy as requiring
-  correction when that documentation is next updated.
-- The architecture document selects MySQL for the MVP, REST APIs, private WebSocket/STOMP
-  notifications, and describes Flyway migrations as a planned addition. It treats Artemis
-  as optional future messaging. These plans are not evidence that the features or migration
-  tooling are operational.
+### V. Validation essentielle et preuves
 
-**Target constraints**
+Les parcours d'identité, l'unicité concurrente, les refus d'accès, la suspension, le switch
+et l'isolation entre comptes DOIVENT avoir des tests pertinents. La concurrence DOIT être
+vérifiée avec MySQL 8. Une recette avec Clerk de développement DOIT compléter les doubles
+de test. Aucun build ou test non exécuté ne DOIT être présenté comme réussi.
 
-- Use the existing configured database, currently MySQL in development; do not switch to
-  PostgreSQL, MariaDB, or another database without explicit approval and a safe migration
-  plan. Keep database-specific choices visible in design and migration documentation.
-- Clerk is the platform identity provider. Backend verification of Clerk tokens and
-  resource-level authorization are required even where existing JWT-related code or
-  documentation describes an earlier approach.
-- REST is the default communication mechanism. Introduce WebSocket/STOMP only for a
-  justified real-time workflow and secure each subscription and destination by identity
-  and ownership. Do not add Redis without a separately documented, approved need.
-- Hospitals and transfusion centers may be represented as authorized collection locations
-  or institutional process participants where appropriate, but MUST NOT be modeled as
-  direct platform user actors under this constitution.
+## Contraintes de livraison
 
-## Development Workflow and Quality Gates
+La spécification du lot et D01–D08 constituent la référence de l'authentification.
+La conception V2 borne les fonctionnalités métier futures ; les anciennes réservations
+et confirmations médicales ne DOIVENT pas être ajoutées au lot identité.
+Google, MFA, téléphone, webhooks, messagerie et console complète sont différés sauf décision explicite.
 
-- Work MUST use Git feature branches. Changes MUST be reviewed before merging into `main`.
-- Frontend and backend contributors MUST maintain shared API contracts and coordinate
-  breaking or behavior-changing contract updates.
-- Schema changes MUST include versioned migrations and MUST be verified against existing
-  data; migrations MUST NOT silently discard or rewrite historical request states.
-- Tests MUST cover the affected critical business rules and security boundaries. REST
-  endpoint and frontend-backend integration changes MUST be verified with focused automated
-  tests where feasible; remaining manual verification MUST be recorded in the change review.
-- Significant architectural decisions and deviations from this constitution MUST be
-  documented with rationale, alternatives considered, and any migration or operational
-  consequences.
+## Workflow et contrôles
+
+Le workflow accéléré DOIT produire plan, recherche, modèle, contrats, guide de validation,
+tâches ordonnées et analyse de cohérence. Les incohérences documentaires mineures peuvent
+être corrigées dans le périmètre autorisé. Le travail local DOIT être préservé et main ne DOIT
+pas être modifiée. L'implémentation attend une validation explicite ; aucun push ni merge sans autorisation.
 
 ## Governance
 
-This constitution governs feature specifications, implementation plans, code changes, and
-reviews. A contributor proposing an exception MUST document its scope, rationale, risks, and
-remediation or expiry conditions. Exceptions and amendments require review by the project
-maintainers before merge; no exception may waive safe blood-donation procedures, backend
-authorization, privacy protections, or preservation of historical business records.
+Cette première constitution formalise les règles déjà validées et la demande du 2026-12-07.
+Les contrôles avant et après conception DOIVENT vérifier chaque principe. Les exceptions
+DOIVENT être motivées et approuvées avant implémentation. Les amendements sont documentés
+avec version sémantique : MAJOR pour retrait ou redéfinition incompatible, MINOR pour ajout,
+PATCH pour clarification. Les templates restent inchangés et lisent ces règles à l'exécution.
 
-Amendments MUST update this document in the same reviewed change that introduces the
-governance change. Each amendment MUST record its impact and use semantic versioning:
-MAJOR for incompatible principle or governance changes, MINOR for new principles or material
-expansion, and PATCH for clarifications and non-semantic corrections. Reviews MUST check
-changes for compliance with the principles, tests and API contracts, database integrity,
-privacy, and any documented exception. The project MUST revisit this constitution when
-architecture or applicable donation processes change.
-
-**Version**: 1.0.0 | **Ratified**: TODO(RATIFICATION_DATE): original adoption date unknown | **Last Amended**: 2026-12-05
+**Version**: 1.0.0 | **Ratified**: 2026-12-07 | **Last Amended**: 2026-12-07
