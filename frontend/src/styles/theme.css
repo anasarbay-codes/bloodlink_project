@@ -1,0 +1,23 @@
+.public-homepage[data-theme='light'] {
+  --color-primary: #DC2626;
+  --color-secondary: #991B1B;
+  --color-background: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-text: #0F172A;
+  --color-on-primary: #FFFFFF;
+  --color-on-secondary: #FFFFFF;
+  --color-border: #64748B;
+  --color-focus: #991B1B;
+}
+
+.public-homepage[data-theme='dark'] {
+  --color-primary: #F87171;
+  --color-secondary: #DC2626;
+  --color-background: #0F172A;
+  --color-surface: #1E293B;
+  --color-text: #F1F5F9;
+  --color-on-primary: #0F172A;
+  --color-on-secondary: #FFFFFF;
+  --color-border: #94A3B8;
+  --color-focus: #F87171;
+}

@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AuthBoundary from '../auth/AuthBoundary'
 import App from '../App'
+import ProtectedRoute from '../routes/ProtectedRoute'
 import type { Account } from '../types/user'
 
 const mocks = vi.hoisted(() => ({
@@ -37,7 +38,9 @@ function session(id: string) {
 
 function view() {
   return <StrictMode><MemoryRouter initialEntries={['/account']}><Routes>
-    <Route path="/account" element={<AuthBoundary />} />
+    <Route element={<ProtectedRoute />}>
+      <Route path="/account" element={<AuthBoundary />} />
+    </Route>
     <Route path="/sign-in" element={<h1>Connexion</h1>} />
   </Routes></MemoryRouter></StrictMode>
 }
@@ -46,6 +49,7 @@ function BrowserActions() {
   const navigate = useNavigate()
   return <>
     <button onClick={() => void navigate('/')}>Retour à l’accueil</button>
+    <button onClick={() => void navigate('/account')}>Espace compte</button>
     <button onClick={() => void navigate(-1)}>Page précédente</button>
   </>
 }
@@ -178,7 +182,7 @@ describe('Espace compte', () => {
     // Simule le retour public du UserButton et l'état signé-out publié par Clerk.
     mocks.state = { isLoaded: true, isSignedIn: false, session: null }
     fireEvent.click(screen.getByRole('button', { name: 'Retour à l’accueil' }))
-    await screen.findByRole('link', { name: 'Mon espace BloodLink' })
+    await screen.findByRole('heading', { name: 'Chaque don peut sauver une vie.' })
     fireEvent.click(screen.getByRole('button', { name: 'Page précédente' }))
     await screen.findByRole('heading', { name: 'Connexion' })
     expect(screen.queryByText('Bonjour, Alice.')).toBeNull()
@@ -186,7 +190,7 @@ describe('Espace compte', () => {
     session('B')
     app.rerender(historyView())
     fireEvent.click(screen.getByRole('button', { name: 'Retour à l’accueil' }))
-    fireEvent.click(await screen.findByRole('link', { name: 'Mon espace BloodLink' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Espace compte' }))
     expect(await screen.findByText('Bonjour, Bob.')).toBeTruthy()
     expect(screen.queryByText('Bonjour, Alice.')).toBeNull()
   })

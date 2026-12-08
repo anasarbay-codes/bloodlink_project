@@ -2,8 +2,9 @@ import { UserButton, useSession, useUser } from '@clerk/react'
 import { useQuery, QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useCallback, useLayoutEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { useOutletContext } from 'react-router-dom'
 import { accountError, createAccountApi } from '../api/axios'
+import type { ProtectedRouteContext } from '../routes/ProtectedRoute'
 import { AccountSpace, OnboardingPage } from '../pages/AccountSpace'
 import type { UserMode } from '../types/user'
 import ApiAuthBridge from './ApiAuthBridge'
@@ -83,8 +84,6 @@ function SessionSpace({ session }: { session: NonNullable<ReturnType<typeof useS
 }
 
 export default function AuthBoundary() {
-  const { isLoaded, isSignedIn, session } = useSession()
-  if (!isLoaded) return <p role="status">Chargement de la session…</p>
-  if (!isSignedIn || !session) return <Navigate to="/sign-in" replace />
+  const { session } = useOutletContext<ProtectedRouteContext>()
   return <SessionSpace key={session.id} session={session} />
 }
