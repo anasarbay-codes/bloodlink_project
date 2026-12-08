@@ -1,23 +1,31 @@
-.public-homepage[data-theme='light'] {
+.public-homepage[data-theme='light'],
+.auth-layout[data-theme='light'] {
   --color-primary: #DC2626;
   --color-secondary: #991B1B;
   --color-background: #F8FAFC;
   --color-surface: #FFFFFF;
   --color-text: #0F172A;
+  --color-muted: #475569;
+  --color-danger: #B91C1C;
   --color-on-primary: #FFFFFF;
   --color-on-secondary: #FFFFFF;
   --color-border: #64748B;
   --color-focus: #991B1B;
+  --font-family: 'Inter Variable', Inter, system-ui, sans-serif;
 }
 
-.public-homepage[data-theme='dark'] {
+.public-homepage[data-theme='dark'],
+.auth-layout[data-theme='dark'] {
   --color-primary: #F87171;
   --color-secondary: #DC2626;
   --color-background: #0F172A;
   --color-surface: #1E293B;
   --color-text: #F1F5F9;
+  --color-muted: #CBD5E1;
+  --color-danger: #FCA5A5;
   --color-on-primary: #0F172A;
   --color-on-secondary: #FFFFFF;
   --color-border: #94A3B8;
   --color-focus: #F87171;
+  --font-family: 'Inter Variable', Inter, system-ui, sans-serif;
 }
