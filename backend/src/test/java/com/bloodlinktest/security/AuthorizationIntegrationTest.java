@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -160,5 +161,21 @@ class AuthorizationIntegrationTest {
                 .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
         mvc.perform(options("/api/users/me").header("Origin", "https://other.example.test")
                 .header("Access-Control-Request-Method", "GET")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void allowsDonorProfilePutPreflightWithoutBypassingAuthentication() throws Exception {
+        String origin = "http://localhost:5173";
+        mvc.perform(options("/api/donors/me").header("Origin", origin)
+                        .header("Access-Control-Request-Method", "PUT")
+                        .header("Access-Control-Request-Headers", "authorization,content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", origin))
+                .andExpect(header().string("Access-Control-Allow-Methods", containsString("PUT")));
+        mvc.perform(options("/api/donors/me").header("Origin", "https://other.example.test")
+                        .header("Access-Control-Request-Method", "PUT"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/donors/me").header("Origin", origin).contentType("application/json").content("{}"))
+                .andExpect(status().isUnauthorized());
     }
 }

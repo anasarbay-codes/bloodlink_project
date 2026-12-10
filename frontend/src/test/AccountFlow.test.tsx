@@ -1,10 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import AuthBoundary from '../auth/AuthBoundary'
 import App from '../App'
-import ProtectedRoute from '../routes/ProtectedRoute'
 import type { Account } from '../types/user'
 
 const mocks = vi.hoisted(() => ({
@@ -12,6 +10,10 @@ const mocks = vi.hoisted(() => ({
   me: vi.fn(),
   onboard: vi.fn(),
   switchMode: vi.fn(),
+  donorProfile: vi.fn(),
+  saveDonor: vi.fn(),
+  bloodRequests: vi.fn(),
+  sendOffer: vi.fn(),
   create: vi.fn(),
 }))
 
@@ -36,13 +38,8 @@ function session(id: string) {
   mocks.state = { isLoaded: true, isSignedIn: true, session: { id, getToken: async () => id } }
 }
 
-function view() {
-  return <StrictMode><MemoryRouter initialEntries={['/account']}><Routes>
-    <Route element={<ProtectedRoute />}>
-      <Route path="/account" element={<AuthBoundary />} />
-    </Route>
-    <Route path="/sign-in" element={<h1>Connexion</h1>} />
-  </Routes></MemoryRouter></StrictMode>
+function view(path = '/account') {
+  return <StrictMode><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></StrictMode>
 }
 
 function BrowserActions() {
@@ -58,7 +55,12 @@ describe('Espace compte', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     mocks.state = { isLoaded: false, isSignedIn: false, session: null }
-    mocks.create.mockImplementation(() => ({ me: mocks.me, onboard: mocks.onboard, switchMode: mocks.switchMode }))
+    const emptyPage = { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }
+    mocks.donorProfile.mockResolvedValue(null)
+    mocks.bloodRequests.mockResolvedValue(emptyPage)
+    mocks.create.mockImplementation(() => ({ me: mocks.me, onboard: mocks.onboard, switchMode: mocks.switchMode,
+      workspaces: { donorProfile: mocks.donorProfile, saveDonor: mocks.saveDonor, bloodRequests: mocks.bloodRequests,
+        sendOffer: mocks.sendOffer, reports: async () => emptyPage } }))
   })
   afterEach(cleanup)
 
@@ -95,6 +97,67 @@ describe('Espace compte', () => {
     expect(screen.getByRole('heading', { name: 'Espace donneur' })).toBeTruthy()
     resolve({ ...donor, activeMode: 'REQUESTER' })
     expect(await screen.findByRole('heading', { name: 'Espace demandeur' })).toBeTruthy()
+    const dashboard = screen.getByRole('link', { name: 'Tableau de bord' })
+    expect(dashboard.getAttribute('href')).toBe('/account/requester')
+    expect(dashboard.getAttribute('aria-current')).toBe('page')
+  })
+
+  it('redirige un utilisateur vers son espace actif depuis une route ADMIN', async () => {
+    session('A')
+    mocks.me.mockResolvedValue(donor)
+    render(view('/account/admin'))
+
+    expect(await screen.findByRole('heading', { name: 'Espace donneur' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Tableau de bord' }).getAttribute('href')).toBe('/account/donor')
+    expect(screen.queryByRole('heading', { name: 'Espace administration' })).toBeNull()
+    expect(mocks.switchMode).not.toHaveBeenCalled()
+  })
+
+  it('applique le thème à l’espace connecté et mémorise le choix', async () => {
+    session('A')
+    mocks.me.mockResolvedValue(donor)
+    window.localStorage.setItem('bloodlink-theme', 'light')
+    try {
+      render(view('/account/donor'))
+      const main = await screen.findByRole('main')
+      fireEvent.click(screen.getByRole('button', { name: 'Activer le mode sombre' }))
+      expect(main.closest('[data-theme]')?.getAttribute('data-theme')).toBe('dark')
+      expect(window.localStorage.getItem('bloodlink-theme')).toBe('dark')
+    } finally {
+      window.localStorage.removeItem('bloodlink-theme')
+    }
+  })
+
+  it('envoie le formulaire du profil donneur avec une disponibilité et un consentement explicites', async () => {
+    session('donor')
+    mocks.me.mockResolvedValue(donor)
+    mocks.saveDonor.mockResolvedValue({ userId: 1, bloodType: 'O_POS', city: 'Rabat', available: true,
+      shareContact: false, published: true, moderatedHidden: false, updatedAt: '2026-12-10T12:00:00Z' })
+    render(view('/account/donor/profil'))
+    fireEvent.change(await screen.findByLabelText('Groupe sanguin déclaré'), { target: { value: 'O_POS' } })
+    fireEvent.change(screen.getByLabelText('Ville'), { target: { value: 'Rabat' } })
+    fireEvent.change(screen.getByLabelText('Disponibilité'), { target: { value: 'yes' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Créer mon profil' }))
+
+    expect(await screen.findByText('Profil mis à jour.')).toBeTruthy()
+    expect(mocks.saveDonor.mock.calls[0][0]).toEqual({ bloodType: 'O_POS', city: 'Rabat', available: true,
+      shareContact: false, phone: null, contactEmail: null, lastDonationDate: null })
+  })
+
+  it('envoie une offre liée à l’identifiant de la demande', async () => {
+    session('donor')
+    mocks.me.mockResolvedValue(donor)
+    mocks.donorProfile.mockResolvedValue({ userId: 1, moderatedHidden: false, available: false })
+    mocks.bloodRequests.mockResolvedValue({ page: 0, size: 20, totalElements: 1, totalPages: 1,
+      items: [{ id: 41, requesterId: 2, title: 'Recherche à Rabat', bloodType: 'O_POS', city: 'Rabat', urgencyLevel: 'URGENT' }] })
+    mocks.sendOffer.mockResolvedValue({ id: 77, status: 'PENDING' })
+    render(view('/account/donor/demandes'))
+
+    const offer = await screen.findByRole('button', { name: 'Proposer mon aide' }) as HTMLButtonElement
+    await waitFor(() => expect(offer.disabled).toBe(false))
+    fireEvent.click(offer)
+    expect(await screen.findByRole('button', { name: 'Proposition envoyée' })).toBeTruthy()
+    expect(mocks.sendOffer.mock.calls[0][0]).toBe(41)
   })
 
   it('relit le mode après une réponse perdue et affiche le mode réellement enregistré', async () => {

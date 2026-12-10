@@ -1,5 +1,5 @@
 package com.blood.bloodlink.enums;
 
-public class UrgencyLevel {
-    
+public enum UrgencyLevel {
+    NORMAL, URGENT
 }

@@ -12,7 +12,7 @@ export default function AppRoute() {
       <Route path="/sign-in/*" element={<SignInPage />} />
       <Route path="/sign-up/*" element={<SignUpPage />} />
       <Route element={<ProtectedRoute />}>
-        <Route path="/account" element={<AuthBoundary />} />
+        <Route path="/account/:space?/:section?" element={<AuthBoundary />} />
       </Route>
     </Routes>
   )
