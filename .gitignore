@@ -17,6 +17,9 @@ frontend/coverage/
 # Local configuration
 backend/src/main/resources/application-local.properties
 
+# Spec Kit documentation
+/specs/
+
 # IDE
 .idea/
 *.iml

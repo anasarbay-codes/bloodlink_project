@@ -4,6 +4,7 @@ import { isAxiosError } from 'axios'
 import { useCallback, useLayoutEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { accountError, createAccountApi } from '../api/axios'
+import AccountLayout from '../layouts/AccountLayout'
 import type { ProtectedRouteContext } from '../routes/ProtectedRoute'
 import { AccountSpace, OnboardingPage } from '../pages/AccountSpace'
 import type { UserMode } from '../types/user'
@@ -51,7 +52,7 @@ function SessionAccount({ api }: { api: AccountApi }) {
     <button onClick={() => void account.refetch()}>Réessayer</button>
   </p>
 
-  return <AccountSpace account={account.data} changeMode={async (mode: UserMode) => {
+  return <AccountSpace account={account.data} api={api.workspaces} changeMode={async (mode: UserMode) => {
     try {
       const result = await api.switchMode(mode)
       await cache.cancelQueries({ queryKey: accountKey })
@@ -78,8 +79,9 @@ function SessionSpace({ session }: { session: NonNullable<ReturnType<typeof useS
   }, [cache])
 
   return <QueryClientProvider client={cache}>
-    <header><UserButton /></header>
-    <ApiAuthBridge getToken={getToken}>{api => <SessionAccount api={api} />}</ApiAuthBridge>
+    <AccountLayout accountMenu={<UserButton />}>
+      <ApiAuthBridge getToken={getToken}>{api => <SessionAccount api={api} />}</ApiAuthBridge>
+    </AccountLayout>
   </QueryClientProvider>
 }
 

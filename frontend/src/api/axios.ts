@@ -1,5 +1,6 @@
 import axios from 'axios'
 import type { Account, UserMode } from '../types/user'
+import { createBloodlinkApi } from './bloodlink'
 
 export function createAccountApi(getToken: () => Promise<string | null>, signal: AbortSignal) {
   const client = axios.create({
@@ -15,6 +16,7 @@ export function createAccountApi(getToken: () => Promise<string | null>, signal:
     return request
   })
   return {
+    workspaces: createBloodlinkApi(client, signal),
     me: () => client.get<Account>('/users/me', { signal }).then(response => response.data),
     onboard: (activeMode: UserMode, displayName?: string) =>
       client.post<Account>('/users/onboarding', { activeMode, displayName }, { signal }).then(response => response.data),

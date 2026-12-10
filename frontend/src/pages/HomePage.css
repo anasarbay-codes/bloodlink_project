@@ -125,17 +125,8 @@ html:has(.public-homepage) {
 
 .public-homepage .page-container {
   width: 100%;
-  max-width: none;
-  margin-inline: 0;
-  padding-inline: clamp(1.25rem, 3vw, 3.5rem);
-}
-
-#root:has(.public-homepage) {
-  width: 100%;
-  max-width: none;
-  margin-inline: 0;
-  border-inline: 0;
-  text-align: left;
+  min-width: 0;
+  padding-inline: var(--page-gutter);
 }
 
 .site-header {
@@ -515,10 +506,6 @@ html:has(.public-homepage) {
 }
 
 @media (max-width: 900px) {
-  .public-homepage .page-container {
-    padding-inline: clamp(1rem, 3vw, 1.5rem);
-  }
-
   .site-nav {
     min-height: 68px;
     flex-wrap: wrap;

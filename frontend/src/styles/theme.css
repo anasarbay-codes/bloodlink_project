@@ -1,4 +1,5 @@
 .public-homepage[data-theme='light'],
+.account-layout[data-theme='light'],
 .auth-layout[data-theme='light'] {
   --color-primary: #DC2626;
   --color-secondary: #991B1B;
@@ -15,6 +16,7 @@
 }
 
 .public-homepage[data-theme='dark'],
+.account-layout[data-theme='dark'],
 .auth-layout[data-theme='dark'] {
   --color-primary: #F87171;
   --color-secondary: #DC2626;

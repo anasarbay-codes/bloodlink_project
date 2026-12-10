@@ -1,5 +1,5 @@
 package com.blood.bloodlink.enums;
 
-public class RequestStatus {
-    
+public enum RequestStatus {
+    OPEN, CLOSED, CANCELLED
 }

@@ -1,7 +1,20 @@
 import { useState } from 'react'
+import { Navigate, useParams } from 'react-router-dom'
+import AccountNavigation from '../components/common/AccountNavigation'
+import type { BloodlinkApi } from '../api/bloodlink'
 import type { Account, UserMode } from '../types/user'
+import AdminReportsPage from './admin/AdminReportsPage'
+import BloodRequestsPage from './donor/BloodRequestsPage'
+import DonorDashboard from './donor/DonorDashboard'
+import DonorInteractionsPage from './donor/DonorInteractionsPage'
+import DonorProfilePage from './donor/DonorProfilePage'
 
-const labels: Record<UserMode, string> = { DONOR: 'Donneur', REQUESTER: 'Demandeur' }
+const memberSpaces = {
+  DONOR: { slug: 'donor', label: 'donneur' },
+  REQUESTER: { slug: 'requester', label: 'demandeur' },
+} satisfies Record<UserMode, { slug: string; label: string }>
+
+const adminSpace = { slug: 'admin', label: 'administration' }
 
 export function OnboardingPage({ submit }: { submit: (mode: UserMode) => Promise<void> }) {
   const [error, setError] = useState(false)
@@ -17,20 +30,32 @@ export function OnboardingPage({ submit }: { submit: (mode: UserMode) => Promise
       setBusy(false)
     }
   }
-  return <section>
+  return <section className="account-panel">
     <h1>Comment souhaitez-vous utiliser BloodLink ?</h1>
-    <button disabled={busy} onClick={() => void choose('DONOR')}>Donner du sang</button>{' '}
-    <button disabled={busy} onClick={() => void choose('REQUESTER')}>Chercher un donneur</button>
+    <div className="account-panel__actions">
+      <button className="account-action" type="button" disabled={busy} onClick={() => void choose('DONOR')}>
+        Donner du sang
+      </button>
+      <button className="account-action" type="button" disabled={busy} onClick={() => void choose('REQUESTER')}>
+        Chercher un donneur
+      </button>
+    </div>
     {error && <p role="alert">Le choix n’a pas été confirmé. Réessayez.</p>}
   </section>
 }
 
-export function AccountSpace({ account, changeMode }: {
+export function AccountSpace({ account, api, changeMode }: {
   account: Account
+  api: BloodlinkApi
   changeMode: (mode: UserMode) => Promise<void>
 }) {
+  const { space, section } = useParams<'space' | 'section'>()
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState(false)
+  const isAdmin = account.role === 'ADMIN'
+  const isDonor = !isAdmin && account.activeMode === 'DONOR'
+  const current = isAdmin ? adminSpace : memberSpaces[account.activeMode]
+  const dashboardPath = `/account/${current.slug}`
   const next = account.activeMode === 'DONOR' ? 'REQUESTER' : 'DONOR'
   async function change() {
     setBusy(true)
@@ -43,12 +68,33 @@ export function AccountSpace({ account, changeMode }: {
       setBusy(false)
     }
   }
-  if (account.role === 'ADMIN') return <h1>Espace administration</h1>
-  return <section>
-    <h1>Espace {labels[account.activeMode].toLowerCase()}</h1>
-    <p>Bonjour, {account.displayName}.</p>
-    {account.activeMode === 'DONOR' && <p>Un profil donneur sera nécessaire pour publier votre disponibilité.</p>}
-    <button disabled={busy} onClick={() => void change()}>Passer en mode {labels[next].toLowerCase()}</button>
-    {error && <p role="alert">Le changement de mode n’a pas été confirmé. Réessayez.</p>}
+  if (space !== current.slug || (section && (!isDonor || !['demandes', 'interactions', 'profil'].includes(section)))) {
+    return <Navigate to={dashboardPath} replace />
+  }
+
+  let page = <section className="account-panel">
+    <h1>Espace demandeur</h1><p>Bonjour, {account.displayName}.</p>
   </section>
+  if (isAdmin) page = <AdminReportsPage api={api} />
+  if (isDonor) {
+    switch (section) {
+      case 'demandes': page = <BloodRequestsPage api={api} userId={account.id} />; break
+      case 'interactions': page = <DonorInteractionsPage api={api} />; break
+      case 'profil': page = <DonorProfilePage api={api} />; break
+      default: page = <DonorDashboard api={api} displayName={account.displayName} />
+    }
+  }
+
+  return <>
+    <div className="workspace-shell">
+      <aside className="workspace-sidebar">
+        <AccountNavigation dashboardPath={dashboardPath} donor={isDonor} />
+        {!isAdmin && <button className="account-action" type="button" disabled={busy} onClick={() => void change()}>
+          Passer en mode {memberSpaces[next].label}
+        </button>}
+        {error && <p role="alert">Le changement de mode n’a pas été confirmé. Réessayez.</p>}
+      </aside>
+      <div className="workspace-stack">{page}</div>
+    </div>
+  </>
 }

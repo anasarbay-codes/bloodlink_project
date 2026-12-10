@@ -1,0 +1,20 @@
+CREATE TABLE donor_profiles (
+  user_id BIGINT PRIMARY KEY,
+  blood_type VARCHAR(6) COLLATE utf8mb4_bin NOT NULL,
+  city VARCHAR(100) COLLATE utf8mb4_0900_as_ci NOT NULL,
+  phone VARCHAR(30),
+  contact_email VARCHAR(254),
+  last_donation_date DATE,
+  share_contact BOOLEAN NOT NULL DEFAULT FALSE,
+  available BOOLEAN NOT NULL,
+  published BOOLEAN NOT NULL DEFAULT TRUE,
+  moderated_hidden BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at DATETIME(6) NOT NULL,
+  updated_at DATETIME(6) NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users (id),
+  CHECK (blood_type IN ('A_POS','A_NEG','B_POS','B_NEG','AB_POS','AB_NEG','O_POS','O_NEG')),
+  CHECK (CHAR_LENGTH(TRIM(city)) > 0),
+  CHECK (NOT share_contact OR phone IS NOT NULL OR contact_email IS NOT NULL),
+  INDEX donor_group_city (blood_type, city, created_at, user_id),
+  INDEX donor_city (city, created_at, user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

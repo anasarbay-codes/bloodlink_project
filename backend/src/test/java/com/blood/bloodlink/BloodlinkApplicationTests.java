@@ -193,6 +193,98 @@ class BloodlinkApplicationTests {
         assertEquals("EMAIL_NOT_VERIFIED", assertThrows(ApiException.class, () -> users.me(jwt(false))).code());
     }
 
+    @Test
+    void persistsDonorProfileAndRechecksVisibilityAndConsent() throws Exception {
+        var users = context.getBean(UserService.class);
+        var repository = context.getBean(UserRepository.class);
+        var jdbc = context.getBean(JdbcTemplate.class);
+        var mvc = MockMvcBuilders.webAppContextSetup((WebApplicationContext) context).apply(springSecurity()).build();
+        Jwt owner = jwt(true);
+        Jwt other = jwt(true);
+        var ownerSession = SecurityMockMvcRequestPostProcessors.jwt().jwt(owner);
+        var otherSession = SecurityMockMvcRequestPostProcessors.jwt().jwt(other);
+        long id = users.onboard(owner, new OnboardingRequest(UserMode.DONOR, "Donneur test")).user().id();
+        users.onboard(other, new OnboardingRequest(UserMode.REQUESTER, "Demandeur test"));
+        String profile = "/api/donors/" + id;
+        try {
+            mvc.perform(get("/api/donors/me").with(ownerSession)).andExpect(status().isNotFound());
+            mvc.perform(put("/api/donors/me").with(ownerSession).contentType("application/json")
+                    .content("""
+                            {"bloodType":"O_POS","city":"Fès","available":true,"contactEmail":"donor@example.test"}
+                            """)).andExpect(status().isCreated()).andExpect(jsonPath("$.published").value(true))
+                    .andExpect(jsonPath("$.contactEmail").value("donor@example.test"));
+            mvc.perform(get(profile).with(otherSession)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.contactEmail").doesNotHaveJsonPath()).andExpect(jsonPath("$.phone").doesNotHaveJsonPath());
+            mvc.perform(get("/api/donors").param("city", "fÈs").param("bloodType", "O_POS").with(otherSession))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].userId").value((int) id));
+            mvc.perform(get("/api/donors").param("city", "fes").with(otherSession))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+            mvc.perform(put("/api/donors/me").with(ownerSession).contentType("application/json")
+                    .content("""
+                            {"bloodType":"O_POS","city":"Fès","contactEmail":"donor@example.test","shareContact":true}
+                            """)).andExpect(status().isOk()).andExpect(jsonPath("$.available").value(true));
+            mvc.perform(get(profile).with(otherSession)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.contactEmail").value("donor@example.test"));
+            mvc.perform(patch("/api/donors/me/visibility").with(ownerSession).contentType("application/json")
+                    .content("{\"published\":false}")).andExpect(status().isOk());
+            mvc.perform(get(profile).with(otherSession)).andExpect(status().isNotFound());
+            mvc.perform(get("/api/donors/me").with(ownerSession)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.published").value(false));
+        } finally {
+            jdbc.update("delete from donor_profiles where user_id = ?", id);
+            repository.findByClerkId(owner.getSubject()).ifPresent(repository::delete);
+            repository.findByClerkId(other.getSubject()).ifPresent(repository::delete);
+        }
+    }
+
+    @Test
+    void reportsAndModerationRespectRolesAndPersistTheDecision() throws Exception {
+        Assumptions.assumeFalse(context.getEnvironment().matchesProfiles("donor-only"));
+        var users = context.getBean(UserService.class);
+        var repository = context.getBean(UserRepository.class);
+        var jdbc = context.getBean(JdbcTemplate.class);
+        var mvc = MockMvcBuilders.webAppContextSetup((WebApplicationContext) context).apply(springSecurity()).build();
+        Jwt owner = jwt(true);
+        Jwt other = jwt(true);
+        Jwt moderator = jwt(true);
+        var ownerSession = SecurityMockMvcRequestPostProcessors.jwt().jwt(owner);
+        var otherSession = SecurityMockMvcRequestPostProcessors.jwt().jwt(other);
+        var moderatorSession = SecurityMockMvcRequestPostProcessors.jwt().jwt(moderator);
+        long id = users.onboard(owner, new OnboardingRequest(UserMode.DONOR, "Cible test")).user().id();
+        long reporter = users.onboard(other, new OnboardingRequest(UserMode.REQUESTER, "Rapporteur test")).user().id();
+        long admin = users.onboard(moderator, new OnboardingRequest(UserMode.DONOR, "Admin test")).user().id();
+        jdbc.update("update users set role = 'ADMIN' where id = ?", admin);
+        try {
+            mvc.perform(put("/api/donors/me").with(ownerSession).contentType("application/json")
+                    .content("{\"bloodType\":\"A_POS\",\"city\":\"Rabat\",\"available\":true}"))
+                    .andExpect(status().isCreated());
+            mvc.perform(post("/api/reports").with(otherSession).contentType("application/json")
+                    .content("{\"targetType\":\"DONOR_PROFILE\",\"targetId\":" + id + ",\"reason\":\"Test\"}"))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("PENDING"));
+            long reportId = jdbc.queryForObject("select id from reports where reporter_id = ?", Long.class, reporter);
+            String report = "/api/admin/reports/" + reportId;
+            mvc.perform(get("/api/admin/reports").with(otherSession)).andExpect(status().isForbidden());
+            mvc.perform(get("/api/admin/reports").with(moderatorSession).param("status", "PENDING"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value((int) reportId));
+            mvc.perform(patch("/api/admin/donors/" + id + "/visibility").with(moderatorSession)
+                    .contentType("application/json").content("{\"moderatedHidden\":true}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.moderatedHidden").value(true));
+            mvc.perform(get(report + "/target").with(moderatorSession)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.moderatedHidden").value(true)).andExpect(jsonPath("$.phone").doesNotHaveJsonPath());
+            mvc.perform(get("/api/donors/" + id).with(otherSession)).andExpect(status().isNotFound());
+            mvc.perform(patch(report + "/status").with(moderatorSession).contentType("application/json")
+                    .content("{\"status\":\"RESOLVED\"}")).andExpect(status().isOk());
+            mvc.perform(patch(report + "/status").with(moderatorSession).contentType("application/json")
+                    .content("{\"status\":\"DISMISSED\"}")).andExpect(status().isConflict());
+        } finally {
+            jdbc.update("delete from reports where reporter_id = ?", reporter);
+            jdbc.update("delete from donor_profiles where user_id = ?", id);
+            for (Jwt subject : new Jwt[] {owner, other, moderator}) {
+                repository.findByClerkId(subject.getSubject()).ifPresent(repository::delete);
+            }
+        }
+    }
+
     private static Jwt jwt(boolean verified) {
         return Jwt.withTokenValue("fixture").header("alg", "RS256")
                 .subject("fixture_" + UUID.randomUUID()).claim("email_verified", verified).build();
