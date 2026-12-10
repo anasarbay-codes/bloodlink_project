@@ -160,3 +160,41 @@ Les exigences **P0** sont essentielles. Les exigences **P1** complètent le MVP.
 | Maintenabilité | Organiser le projet de façon cohérente et produire une documentation et un code compréhensibles. |
 | Fiabilité | Couvrir les parcours essentiels par des tests et gérer les erreurs. |
 | Intégrité | Prévenir les doublons et les modifications non autorisées. |
+
+## 3. Fondation commune et ordre de livraison
+
+La fondation P0 relie l’annuaire et les profils donneurs, les annonces, le contact direct, les interactions et la modération. La recherche P0 porte sur le groupe sanguin et la ville. Le rayon et les notifications internes, y compris le ciblage géographique, sont P1. La carte et les statistiques sont reportées en P2. Les parcours de vérification de centre, de préapprobation et de réservation documentés dans l’ancienne spécification de coordination sont remplacés pour ce lot par les règles ci-dessous.
+
+Le dépôt de travail au 8 décembre 2026 contient déjà le compte et les routes d’identité Clerk, ainsi que l’accueil, les écrans Clerk et les composants communs d’Anas. Ce constat complète l’état initial historique de la section 1.3. L’état des branches, les preuves locales et les conditions de livraison sont consignés dans le [plan technique](../specs/003-fondation-metier/plan.md).
+
+## 4. Compte, profils et annonces
+
+Le compte Clerk s’appuie sur le User existant. USER et ADMIN sont les rôles de sécurité. DONOR et REQUESTER pilotent l’espace de travail. Le switch conserve les données et ne confère aucun droit sur les ressources d’un autre compte.
+
+Un utilisateur peut créer volontairement un seul profil donneur. Cette création le publie immédiatement. Le propriétaire peut ensuite le masquer ou modifier sa disponibilité. L’annuaire inclut les profils publiés, disponibles, sans masquage administratif et dont le compte est actif. La date du dernier don est déclarative. La consultation et le contact sont réservés aux utilisateurs authentifiés et autorisés. Les coordonnées sont facultatives et accessibles aux tiers uniquement lorsque la ressource est accessible et que le partage a été explicitement autorisé.
+
+Un utilisateur peut publier plusieurs annonces. Chaque annonce valide est publiée immédiatement. Le centre de transfusion et les coordonnées sont facultatifs. Le contact direct via les coordonnées partagées ne nécessite aucune acceptation préalable. Les états et champs, y compris les critères de visibilité, sont détaillés dans le [modèle de données](../specs/003-fondation-metier/data-model.md). Seules les annonces ouvertes sont éditables. Le propriétaire conserve son historique. Les tiers consultent les annonces ouvertes, non masquées et d’auteur actif.
+
+## 5. Interactions et modération
+
+La sollicitation relie un demandeur à un donneur, avec une annonce facultative. Une proposition d’aide vise le propriétaire d’une annonce identifiée. Une personne ne peut pas s’adresser une interaction. Le destinataire peut accepter ou refuser une interaction en attente. L’expéditeur peut l’annuler. Les états finaux sont immuables. La clôture ou l’annulation d’une annonce annule dans la même opération les interactions liées encore en attente. L’acceptation formalise une intention d’aide sans réservation ni confirmation de don. Elle ne révèle aucune coordonnée. Le partage explicite et révocable entre participants est prévu dans un [mécanisme validé](../specs/003-fondation-metier/contracts/api.md#partage-après-acceptation).
+
+La modération intervient après publication. Un utilisateur peut signaler un profil donneur, une annonce ou un utilisateur. Un administrateur traite les signalements, gère le masquage administratif des ressources et le statut des comptes. Le masquage administratif est indépendant des choix du propriétaire. Un compte suspendu est exclu des opérations et recherches concernées. L’administrateur dispose d’une vue minimale de la cible signalée. Le traitement définitif d’un rapport ne déclenche aucune sanction automatique. Seuls les comptes USER sont suspendus ou réactivés via cette administration.
+
+## 6. Conception technique et répartition
+
+Le [contrat API P0](../specs/003-fondation-metier/contracts/api.md) décrit donneurs, annonces, interactions et modération. Il fixe les routes validées et la forme commune des DTO, validation, pagination, erreurs et exemples. Le [modèle de données](../specs/003-fondation-metier/data-model.md) contient les champs, clés, relations et enums canoniques pour Java, TypeScript, SQL et JSON. Identité et droits sont vérifiés côté serveur. Le filtrage et les projections protègent les coordonnées privées, les identifiants Clerk et les positions précises.
+
+Yahya est responsable du dashboard REQUESTER, de l’annuaire, de la création et de la gestion de ses annonces, de Mes interactions REQUESTER, des annonces, des interactions, des notifications P1, des enums et types communs, du client Axios authentifié, des contrats et de cette documentation. Anas est responsable du dashboard DONOR, de la consultation des demandes, de Mon profil donneur, de Mes interactions DONOR, des profils, des signalements, de l’administration et du cadre UI commun. Le plan attribue un responsable unique à chaque surface commune, dont les routes, la navigation et le thème. Les deux développeurs réalisent les tests croisés et l’intégration.
+
+## 7. Migrations et intégration Git
+
+V1 reste celle de l’identité. V2 DonorProfile (Anas), V3 BloodRequest (Yahya), V4 Interaction (Yahya) et V5 Report (Anas) sont réservées au P0. V6 Notification (Yahya) est réservée au P1. L’application Flyway doit préserver les comptes existants et être vérifiée sur base vierge et mise à niveau depuis V1. Chaque développeur utilise sa propre base locale.
+
+La base de développement commune sera validée après vérification des têtes distantes et revue du delta des composants UI d’Anas. Les futures PR de modules viseront la base contenant leurs dépendances. Les documents de travail et la configuration Spec Kit déjà présents restent dans work_yahya. Le [plan technique](../specs/003-fondation-metier/plan.md) décrit le séquencement et la revue des PR.
+
+## 8. Recette et validation
+
+La [spécification](../specs/003-fondation-metier/spec.md) trace les besoins et les scénarios. Les [tâches](../specs/003-fondation-metier/tasks.md) lient besoins, responsables et dépendances. La [recette](../specs/003-fondation-metier/quickstart.md) couvre l’identité, les contrôles de propriété, la confidentialité, les filtres et statuts, l’intégrité concurrente, les permissions administrateur et la compatibilité des DTO et des migrations.
+
+Les décisions C01 à C07, T01 et G01 sont consignées comme validées dans le [registre](../specs/003-fondation-metier/research.md). La vérification distante précède toute synchronisation. Partager avec Anas les documents communs nécessaires. La V2 et Spec Kit restent dans work_yahya. Le partage volontaire des coordonnées après acceptation et la consultation administrative minimale sont validés. La phase pratique attend une autorisation explicite.
