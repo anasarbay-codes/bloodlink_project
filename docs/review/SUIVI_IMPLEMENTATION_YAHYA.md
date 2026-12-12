@@ -105,3 +105,102 @@ Les transactions verrouillent les comptes par identifiant croissant, puis l’an
 **Compatibilité et écarts connus.** Le client DONOR conserve les routes et corps qu’il utilise déjà. Son type `Interaction` déclare un sous-ensemble de la réponse et omet `updatedAt`, fourni par le serveur. Le client n’intègre pas encore les routes de partage. Les écarts de pagination commune et de projection ADMIN consignés au lot précédent restent hors de ce lot. Aucun amendement du contrat P0.
 
 **Questions de soutenance.** Pourquoi l’ordre des verrous doit-il être le même pour la clôture et les interactions liées ? Pourquoi l’index unique en base est-il nécessaire pour les PENDING ? Comment la suspension empêche-t-elle la réapparition d’un partage après réactivation ?
+
+## Lot 4.2 — Phase A d’intégration
+
+Référence vérifiée le 12 décembre 2026. `work_yahya` et `origin/review_yahya` pointaient vers `70e2620d6d87402f7605b55365e53dea5b8efd6e`. L’espace de travail était propre au départ. Le contexte Spec Kit résout `003-fondation-metier`.
+
+| Vérification | Résultat |
+|---|---|
+| Backend local | Le processus Java sur le port 8080 est BloodLink avec `spring.profiles.active=donor-only`. Ce profil limite Flyway à V2 et applique le filtre Hibernate temporaire. `application-dev.properties` existe et contient seulement un commentaire. Le profil explicite `dev` laisse Flyway aller jusqu’à V5 et permet la validation complète Hibernate. |
+| Développement | MySQL 8.0.44, schéma local `bloodlink` sur 3306. Tables `users`, `donor_profiles` et `flyway_schema_history`, toutes InnoDB. V1 et V2 réussies. Trois comptes, aucun profil donneur et aucune ligne de migration échouée. V3 à V5 absentes. |
+| Ancien test local | Schéma distinct `bloodlink_auth_test` sur 3306. V1 et V2 réussies et V5 échouée. V3 et V4 absentes. Zéro compte et zéro profil. Les tests de cette phase ont utilisé une instance séparée portant le même nom de schéma, sur un autre port. |
+| Java et Maven effectifs | Temurin JDK 21.0.10, cible de compilation Java 17. Maven installé 3.10.0, wrapper 3.10.1. Maven utilise les emplacements standard pour les paramètres et le cache utilisateur. `mvn validate` et `.\mvnw.cmd -B -ntp test` ont réussi hors sandbox. Les 50 tests Surefire ont été exécutés sur la nouvelle instance MySQL isolée, sans échec, erreur ni saut. |
+| Blocage réseau | La requête à Maven Central échoue dans le sandbox. La même URL répond HTTP 200 hors sandbox. Le wrapper a fonctionné hors sandbox avec le POM et les dépendances existants. |
+| Sauvegarde | `%USERPROFILE%\BloodLink-Backups\2026-12-12-70e2620\bloodlink-v1-v2.sql` et son fichier `.sha256` sont hors Git. Le dump cohérent InnoDB a été lancé en lecture seule avec une transaction unique, sans verrouillage explicite de tables. Le dossier et le fichier sont protégés par ACL Windows pour le compte utilisateur. La restauration a réussi sur une instance éphémère isolée. L’historique, les effectifs et les sommes de contrôle du contenu de `users` et `donor_profiles` correspondent à la source. La copie restaurée temporaire a été retirée. |
+| Recette R08 | V1 à V5 ont réussi sur le schéma vierge de la suite Maven. Deux schémas isolés supplémentaires ont été arrêtés à V1 et V2 avant mise à niveau jusqu’à V5. Les comptes témoins sont conservés dans les deux cas, ainsi que le profil donneur témoin depuis V2. Le redémarrage explicite en `dev` a validé les cinq migrations sans les rejouer, validé Hibernate et chargé BloodRequest, Interaction et Moderation. |
+| Compatibilité sur 3306 | Les deux collations MySQL des migrations sont disponibles et les privilèges du compte de développement comprennent les opérations et créations de tables requises. V3 référence `users`, V4 référence `users` et V3, puis V5 vérifie les tables V3/V4. L’historique de développement relu après la recette contient toujours uniquement V1 et V2 réussies, avec trois comptes et zéro profil donneur. |
+
+Pour refaire la restauration de contrôle, préparer une nouvelle instance MySQL sur un port distinct de 3306 et un schéma vide avec un compte dédié. Puis vérifier l’empreinte et charger le fichier dans ce schéma. Le client demande le mot de passe de façon interactive. Réutiliser le contrôle d’historique, d’effectifs et de sommes de contrôle ci-dessous sur le schéma restauré.
+
+```powershell
+$backupDir = Join-Path $env:USERPROFILE 'BloodLink-Backups\2026-12-12-70e2620'
+$dump = Join-Path $backupDir 'bloodlink-v1-v2.sql'
+if ((Get-FileHash $dump -Algorithm SHA256).Hash -ne (Get-Content "$dump.sha256" -Raw).Trim()) {
+    throw 'Empreinte de sauvegarde invalide'
+}
+$mysql = 'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe'
+$restorePort = [int](Read-Host 'Port de la nouvelle instance MySQL isolée')
+if ($restorePort -le 0 -or $restorePort -eq 3306) { throw 'Instance isolée requise' }
+$restoreUser = Read-Host 'Compte dédié au schéma de restauration vide'
+& $mysql --no-defaults --protocol=TCP --host=127.0.0.1 "--port=$restorePort" "--user=$restoreUser" --password --database=bloodlink_restore "--execute=source $($dump.Replace('\','/'))"
+if ($LASTEXITCODE -ne 0) { throw 'Échec de la restauration de contrôle' }
+```
+
+### Procédure proposée pour la phase B
+
+À exécuter après autorisation distincte. Dans le terminal du backend actuel, arrêter Spring avec **Ctrl+C**. Confirmer que 8080 est libre et que le service MySQL reste démarré. Vérifier l’empreinte ci-dessus et l’absence d’écriture métier depuis la sauvegarde. Si les données ont changé, renouveler la sauvegarde privée et vérifier sa restauration avant de poursuivre.
+
+Depuis PowerShell, conserver la sortie des agrégats de référence localement. Le compte demandé ci-dessous est le compte applicatif MySQL de développement. S’assurer que la configuration effective vise bien `bloodlink` sur 3306 et qu’aucune surcharge Flyway ne redirige la connexion ou ne fixe une cible différente.
+
+```powershell
+Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue
+$mysql = 'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe'
+$devUser = Read-Host 'Compte applicatif MySQL de développement'
+$check = 'SELECT installed_rank,version,script,success FROM flyway_schema_history ORDER BY installed_rank; SELECT COUNT(*) AS users FROM users; SELECT COUNT(*) AS donor_profiles FROM donor_profiles; CHECKSUM TABLE users, donor_profiles EXTENDED;'
+& $mysql --no-defaults --protocol=TCP --host=127.0.0.1 --port=3306 "--user=$devUser" --password --database=bloodlink "--execute=$check"
+if ($LASTEXITCODE -ne 0) { throw 'Contrôle MySQL en échec' }
+```
+
+Depuis la racine Git, démarrer explicitement avec `dev`. Au démarrage, Flyway valide V1/V2 et applique les seules migrations manquantes V3, V4 et V5. Hibernate valide ensuite le mapping complet. Le backend devient disponible après ces contrôles.
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -B -ntp "-Dspring-boot.run.profiles=dev" spring-boot:run
+```
+
+Dans un second terminal, relancer la commande MySQL de lecture et vérifier les **cinq** succès, les mêmes effectifs et les mêmes sommes de contrôle pour `users` et `donor_profiles`. Vérifier dans les logs que `dev` est actif et que Hibernate a démarré après Flyway. Faire un contrôle HTTP sans jeton, puis une recette avec des sessions Clerk réelles coordonnées avec Yahya. Vérifier BloodRequest, les deux sens d’Interaction, le partage et le refus pour un tiers, ainsi que la séparation USER/ADMIN en modération. Utiliser les scénarios de recette P0 et garder les jetons hors des commandes enregistrées et du dépôt. Un 401 sans jeton prouve seulement la présence de la garde. [Recette P0](../../specs/003-fondation-metier/quickstart.md)
+
+S’arrêter si le port est occupé, la sauvegarde ne correspond pas, la connexion vise un autre schéma, l’historique initial contient un échec, Flyway ou Hibernate échoue, ou les données diffèrent. En cas d’échec de migration, garder le serveur arrêté et conserver les logs filtrés et la sauvegarde. Lancer la restauration de contrôle sur un nouveau schéma isolé pour examiner la reprise. Revenir au profil précédent ne défait aucune migration MySQL.
+
+L’activation explicite ne demande aucun changement de fichier source. Après recette et validation distincte, retirer si nécessaire `spring.profiles.default=donor-only` de [application.properties](../../backend/src/main/resources/application.properties), le [profil temporaire](../../backend/src/main/resources/application-donor-only.properties) et son [filtre](../../backend/src/main/java/com/blood/bloodlink/config/DonorOnlySchemaFilterProvider.java). Réévaluer alors les trois conditions `!donor-only` des contrôleurs BloodRequest, Interaction et Moderation qui dépendaient du mécanisme transitoire. Le lot 4.2 phase A se limite à ce suivi.
+
+### Prérequis et clôture de phase
+
+T007 et T008 sont cochées. Les composants front communs T004/T005 existent, avec la validation croisée restant à formaliser. T006 est en place et appliquée en développement. T009 existe et V5 a réussi sur les instances de recette isolées. T004 à T006 et T009 restent décochées dans le plan de tâches. T010 attend en outre l’intégration formelle et la vérification croisée par Anas. T014/T017 seront réévaluées ensuite selon leurs prérequis. T030 attend encore ses interfaces et sa revue. [Tâches Spec Kit](../../specs/003-fondation-metier/tasks.md)
+
+Au point d’arrêt de la phase A, l’activation et la recette avec Clerk réel restaient à autoriser. Les tests Maven de régression ont été exécutés sur une instance isolée. Pour les rejouer depuis VS Code, définir `TEST_DB_URL`, `TEST_DB_USERNAME` et `TEST_DB_PASSWORD` vers une **nouvelle instance** isolée et son schéma `bloodlink_auth_test`. Vérifier le port. Exécuter ensuite depuis `backend` la commande `.\mvnw.cmd -B -ntp test`.
+
+## Lot 4.2 — Phase B exécutée
+
+Le 12 décembre 2026, sur `work_yahya` à `70e2620d6d87402f7605b55365e53dea5b8efd6e`, la sauvegarde a été vérifiée de nouveau. Une restauration isolée a reproduit les lignes Flyway V1/V2, les effectifs et les sommes de contrôle de la base active. Le backend `donor-only` a quitté après Ctrl+C sur sa console, puis le port 8080 a été vérifié libre.
+
+Le backend a été relancé explicitement en `dev` sur `127.0.0.1:8080`. La cible d’exécution Flyway était V5, avec baseline et exécution hors ordre désactivées. Flyway a validé V1/V2 puis appliqué **exactement V3, V4 et V5** sur `bloodlink`. L’historique affiche cinq succès. Les trois comptes, les zéro profils donneurs et les sommes de contrôle des deux tables existantes correspondent à l’état précédant la migration. Hibernate a validé le schéma et Spring Boot a terminé son démarrage. Le backend reste lancé. Le profil `donor-only` et sa configuration permanente sont conservés.
+
+Les mappings BloodRequest, Interaction, contact-share et Moderation sont présents. Sur le backend local, les sondes sans jeton ont reçu `401`, `WWW-Authenticate: Bearer` et `Cache-Control` incluant `no-store`. Un faux jeton est refusé dans chacune des quatre familles. Les parcours avec comptes et rôles simulés ont été rejoués par **50 tests Maven réussis sur MySQL isolé**, sans échec ni saut. Aucune mutation métier n’a servi aux sondes HTTP sur `bloodlink`. La recette avec de vraies sessions Clerk et la validation croisée d’Anas restent à faire. T010, T014, T017 et T030 gardent leur statut.
+
+### Recette avec Clerk réel
+
+Se connecter dans le frontend local à un compte Clerk USER vérifié et onboardé. Dans les outils réseau du navigateur, ouvrir un appel réussi à `/api/users/me` et relever localement la valeur après `Bearer` dans son en-tête Authorization. Pour les vérifications dans PowerShell 7, saisir cette valeur à l’invite masquée. Ne pas l’ajouter à une commande enregistrée, un document ou un message.
+
+```powershell
+$api = 'http://127.0.0.1:8080/api'
+$clerkToken = Read-Host 'Jeton de session Clerk, sans le préfixe Bearer' -MaskInput
+try {
+    $headers = @{ Authorization = "Bearer $clerkToken" }
+    foreach ($path in @('/users/me', '/requests?size=1', '/interactions?direction=received&size=1', '/admin/reports?size=1')) {
+        $reply = Invoke-WebRequest -Uri ($api + $path) -Headers $headers -SkipHttpErrorCheck
+        "$($reply.StatusCode) $path"
+    }
+} finally {
+    Remove-Variable clerkToken,headers -ErrorAction SilentlyContinue
+}
+```
+
+Attendre `200` pour le compte, le flux et les interactions d’un USER actif, et `403` pour la file ADMIN. Avec une session ADMIN, vérifier `200` sur la file et `403` sur les routes métier USER. Avec deux comptes USER et une interaction de recette, faire accepter l’interaction par son destinataire, vérifier que le partage est absent, puis envoyer un PUT sur `/api/interactions/{id}/contact-share` avec `consent: true` et un contact synthétique. Vérifier `204` côté auteur, `200` pour la lecture par l’autre participant et `404` pour un tiers. Après DELETE par l’auteur, la lecture par l’autre participant revient à `404`.
+
+### État Git et récupération pour Anas
+
+La tête distante `work_yahya` vérifiée est `1a7edd386a405cf4c9e5841ca917bfa174a29225`. Elle est ancêtre du HEAD local, avec zéro commit distant exclusif et douze commits locaux exclusifs. La publication proposée vise `HEAD:refs/heads/work_yahya` après confirmation. Elle attend la revérification du SHA distant et de l’ascendance. Le seul changement local supplémentaire est ce suivi. Les sauvegardes, fichiers `.env`, journaux et sorties de build restent locaux.
+
+Une fois `work_yahya` publiée, Anas peut récupérer le backend dans un checkout séparé avec `git fetch origin work_yahya` puis `git worktree add --detach ../bloodlink-yahya-backend origin/work_yahya` depuis son dépôt. Dans ce checkout, préparer son propre `backend/.env` d’après le modèle versionné, contrôler et sauvegarder sa base locale, puis lancer depuis `backend` la commande `.\mvnw.cmd -B -ntp "-Dspring-boot.run.profiles=dev" spring-boot:run`. Flyway applique les migrations manquantes au démarrage. Anas doit contrôler l’historique V1 à V5 et l’absence d’échec avant la recette DONOR/ADMIN avec sa propre instance et ses comptes Clerk de développement.
