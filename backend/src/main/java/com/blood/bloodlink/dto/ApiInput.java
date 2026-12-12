@@ -4,9 +4,12 @@ import com.blood.bloodlink.exception.ApiException;
 import java.math.BigInteger;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 public final class ApiInput {
     private static final long MAX_ID = 9_007_199_254_740_991L;
+    private static final Pattern PHONE = Pattern.compile("\\+?[0-9 .()\\-]+");
+    private static final Pattern EMAIL = Pattern.compile("[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+");
 
     private ApiInput() {}
 
@@ -40,6 +43,27 @@ public final class ApiInput {
         } catch (IllegalArgumentException ex) {
             throw invalid();
         }
+    }
+
+    public static String phone(Object input) {
+        String phone = text(input, 30, false);
+        if (phone != null) {
+            long digits = phone.chars().filter(c -> c >= '0' && c <= '9').count();
+            if (!PHONE.matcher(phone).matches() || digits < 7 || digits > 15) throw invalid();
+        }
+        return phone;
+    }
+
+    public static String contactEmail(Object input) {
+        String email = text(input, 254, false);
+        if (email != null && !EMAIL.matcher(email).matches()) throw invalid();
+        return email;
+    }
+
+    public static boolean shareContact(Map<String, ?> body, String phone, String email) {
+        boolean share = Boolean.TRUE.equals(optionalBoolean(body, "shareContact"));
+        if (share && phone == null && email == null) throw invalid();
+        return share;
     }
 
     public static long pathId(String input) {

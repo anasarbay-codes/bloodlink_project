@@ -8,12 +8,8 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 public final class DonorDto {
-    private static final Pattern PHONE = Pattern.compile("\\+?[0-9 .()\\-]+");
-    private static final Pattern EMAIL = Pattern.compile("[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+");
-
     private DonorDto() {}
 
     public record Write(BloodType bloodType, String city, String phone, String contactEmail,
@@ -21,14 +17,9 @@ public final class DonorDto {
         public static Write parse(Map<String, ?> body) {
             ApiInput.fields(body, "bloodType", "city", "phone", "contactEmail", "lastDonationDate",
                     "shareContact", "available");
-            String phone = ApiInput.text(body.get("phone"), 30, false);
-            if (phone != null && (!PHONE.matcher(phone).matches()
-                    || phone.chars().filter(c -> c >= '0' && c <= '9').count() < 7
-                    || phone.chars().filter(c -> c >= '0' && c <= '9').count() > 15)) throw ApiInput.invalid();
-            String email = ApiInput.text(body.get("contactEmail"), 254, false);
-            if (email != null && !EMAIL.matcher(email).matches()) throw ApiInput.invalid();
-            boolean share = Boolean.TRUE.equals(ApiInput.optionalBoolean(body, "shareContact"));
-            if (share && phone == null && email == null) throw ApiInput.invalid();
+            String phone = ApiInput.phone(body.get("phone"));
+            String email = ApiInput.contactEmail(body.get("contactEmail"));
+            boolean share = ApiInput.shareContact(body, phone, email);
             return new Write(ApiInput.enumValue(body.get("bloodType"), BloodType.class),
                     ApiInput.text(body.get("city"), 100, true), phone, email, parseDate(body.get("lastDonationDate")),
                     share, ApiInput.optionalBoolean(body, "available"));

@@ -14,8 +14,11 @@ import org.junit.jupiter.api.*;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import static org.junit.jupiter.api.Assertions.*;
@@ -283,6 +286,43 @@ class BloodlinkApplicationTests {
                 repository.findByClerkId(subject.getSubject()).ifPresent(repository::delete);
             }
         }
+    }
+
+    @Test
+    void deduplicatesPendingInteractionsWithAndWithoutARequest() {
+        var jdbc = context.getBean(JdbcTemplate.class);
+        var transaction = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
+        transaction.executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            String userInsert = "insert into users (clerk_id, display_name, active_mode) values (?, ?, ?)";
+            jdbc.update(userInsert, UUID.randomUUID().toString(), "Expéditeur test", "REQUESTER");
+            Long senderId = jdbc.queryForObject("select last_insert_id()", Long.class);
+            jdbc.update(userInsert, UUID.randomUUID().toString(), "Destinataire test", "DONOR");
+            Long receiverId = jdbc.queryForObject("select last_insert_id()", Long.class);
+            jdbc.update("""
+                    insert into blood_requests (requester_id, title, blood_type, city, urgency_level, created_at, updated_at)
+                    values (?, 'Annonce test', 'O_POS', 'Rabat', 'NORMAL', utc_timestamp(6), utc_timestamp(6))
+                    """, senderId);
+            Long requestId = jdbc.queryForObject("select last_insert_id()", Long.class);
+
+            String send = """
+                    insert into interactions (sender_id, receiver_id, blood_request_id, type, created_at, updated_at)
+                    values (?, ?, ?, 'SOLICITATION', utc_timestamp(6), utc_timestamp(6))
+                    """;
+            for (Long linkedRequestId : new Long[] {requestId, null}) {
+                jdbc.update(send, senderId, receiverId, linkedRequestId);
+                assertThrows(DuplicateKeyException.class,
+                        () -> jdbc.update(send, senderId, receiverId, linkedRequestId));
+                assertEquals(1, jdbc.update("""
+                        update interactions set status = 'REJECTED', updated_at = utc_timestamp(6)
+                        where sender_id = ? and receiver_id = ? and blood_request_id <=> ? and status = 'PENDING'
+                        """, senderId, receiverId, linkedRequestId));
+                jdbc.update(send, senderId, receiverId, linkedRequestId);
+                assertEquals(2, jdbc.queryForObject("""
+                        select count(*) from interactions where sender_id = ? and receiver_id = ? and blood_request_id <=> ?
+                        """, Integer.class, senderId, receiverId, linkedRequestId));
+            }
+        });
     }
 
     private static Jwt jwt(boolean verified) {

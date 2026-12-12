@@ -13,8 +13,8 @@ Tâches futures, soumises à validation explicite. Chaque ligne donne le respons
 - [ ] T004 [P] — **Yahya** · Prérequis T001, T002. Étendre `frontend/src/api/axios.ts` et le raccord `frontend/src/auth/` avec méthodes métier, jeton par appel, annulation et refus homogènes. Tester non-régression comptes, isolation et réponses tardives (R01).
 - [ ] T005 [P] — **Anas** · Prérequis T002. Préparer le shell, la navigation et le thème sous `frontend/src/layouts/`, `frontend/src/routes/` et `frontend/src/pages/AccountSpace.tsx`. Revoir avec Yahya le manifeste de routes, intégrer le raccord session après T004 et tester accès direct, responsive et clavier.
 - [ ] T006 [P] [US1] — **Anas** · Prérequis T003. Préparer V2 sous `backend/src/main/resources/db/migration/` avec PK partagée, FK, drapeaux et index.
-- [ ] T007 [P] [US2] — **Yahya** · Prérequis T003. Préparer V3 sous `backend/src/main/resources/db/migration/` avec FK, statut, consentement et index.
-- [ ] T008 [US3] — **Yahya** · Prérequis T007. Préparer V4 sous `backend/src/main/resources/db/migration/` avec liens, CHECK et clé de déduplication validée. Inclure tests MySQL d’intégrité avec et sans annonce.
+- [X] T007 [P] [US2] — **Yahya** · Prérequis T003. Préparer V3 sous `backend/src/main/resources/db/migration/` avec FK, statut, consentement et index.
+- [X] T008 [US3] — **Yahya** · Prérequis T007. Préparer V4 sous `backend/src/main/resources/db/migration/` avec liens, CHECK et clé de déduplication validée. Inclure tests MySQL d’intégrité avec et sans annonce.
 - [ ] T009 [P] [US4] — **Anas** · Prérequis T003. Préparer V5 sous `backend/src/main/resources/db/migration/` avec relation auteur, type et statut.
 - [ ] T010 — **Yahya**, vérification par Anas · Prérequis T004 à T009. Assembler la PR de fondation selon `plan.md` et vérifier dans l’environnement de recette la séquence V1–V5 sur base vierge et une mise à niveau depuis V1, y compris les comptes existants (R08).
 

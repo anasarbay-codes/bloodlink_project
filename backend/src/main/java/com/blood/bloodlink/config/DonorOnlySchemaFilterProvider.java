@@ -1,0 +1,32 @@
+package com.blood.bloodlink.config;
+
+import org.hibernate.boot.model.relational.Namespace;
+import org.hibernate.boot.model.relational.Sequence;
+import org.hibernate.mapping.Table;
+import org.hibernate.tool.schema.internal.DefaultSchemaFilterProvider;
+import org.hibernate.tool.schema.spi.SchemaFilter;
+
+/** Keeps validation enabled for the V1–V2 development schema. */
+public class DonorOnlySchemaFilterProvider extends DefaultSchemaFilterProvider {
+    private static final SchemaFilter VALIDATE = new SchemaFilter() {
+        @Override
+        public boolean includeNamespace(Namespace namespace) {
+            return true;
+        }
+
+        @Override
+        public boolean includeTable(Table table) {
+            return !"blood_requests".equals(table.getName());
+        }
+
+        @Override
+        public boolean includeSequence(Sequence sequence) {
+            return true;
+        }
+    };
+
+    @Override
+    public SchemaFilter getValidateFilter() {
+        return VALIDATE;
+    }
+}
