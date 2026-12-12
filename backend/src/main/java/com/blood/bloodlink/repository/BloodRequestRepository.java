@@ -44,6 +44,13 @@ public interface BloodRequestRepository extends JpaRepository<BloodRequest, Long
     @Query("select r from BloodRequest r where r.id = :id and " + OWNED)
     Optional<BloodRequest> lockOwned(long id, long requesterId);
 
+    @Query("select r.requester.id from BloodRequest r where r.id = :id")
+    Optional<Long> findOwnerId(long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from BloodRequest r where r.id = :id")
+    Optional<BloodRequest> lockById(long id);
+
     @Modifying(flushAutomatically = true)
     @Query(value = """
             update interactions set status = 'CANCELLED', updated_at = :updatedAt

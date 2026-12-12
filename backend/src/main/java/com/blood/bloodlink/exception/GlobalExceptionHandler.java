@@ -32,19 +32,20 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     ResponseEntity<ErrorBody> unsupported(HttpMediaTypeNotSupportedException exception, HttpServletRequest request)
             throws HttpMediaTypeNotSupportedException {
-        if (!isBloodRequest(request)) throw exception;
+        if (!isP0BusinessRoute(request)) throw exception;
         return privateError(415, "UNSUPPORTED_MEDIA_TYPE", "Le corps doit être au format JSON.");
     }
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ErrorBody> unexpected(Exception exception, HttpServletRequest request) throws Exception {
-        if (!isBloodRequest(request) || exception instanceof ErrorResponse) throw exception;
+        if (!isP0BusinessRoute(request) || exception instanceof ErrorResponse) throw exception;
         return privateError(500, "INTERNAL_ERROR", "Une erreur interne est survenue.");
     }
 
-    private boolean isBloodRequest(HttpServletRequest request) {
+    private boolean isP0BusinessRoute(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        return path.equals("/api/requests") || path.startsWith("/api/requests/");
+        return path.equals("/api/requests") || path.startsWith("/api/requests/")
+                || path.equals("/api/interactions") || path.startsWith("/api/interactions/");
     }
 
     private ResponseEntity<ErrorBody> privateError(int status, String code, String message) {

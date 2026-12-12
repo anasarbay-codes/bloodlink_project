@@ -2,11 +2,13 @@ package com.blood.bloodlink.repository;
 
 import com.blood.bloodlink.entity.DonorProfile;
 import com.blood.bloodlink.enums.BloodType;
+import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface DonorProfileRepository extends JpaRepository<DonorProfile, Long> {
@@ -25,4 +27,8 @@ public interface DonorProfileRepository extends JpaRepository<DonorProfile, Long
     @EntityGraph(attributePaths = "user")
     @Query("select p from DonorProfile p where p.userId = :userId and " + VISIBLE)
     Optional<DonorProfile> visible(long userId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from DonorProfile p where p.userId = :userId")
+    Optional<DonorProfile> lockByUserId(long userId);
 }

@@ -18,6 +18,9 @@ public class CorsConfig {
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         cors.setAllowCredentials(false);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        var contactShare = new CorsConfiguration(cors);
+        contactShare.setAllowedMethods(List.of("GET", "PUT", "DELETE", "OPTIONS"));
+        source.registerCorsConfiguration("/api/interactions/{id}/contact-share", contactShare);
         source.registerCorsConfiguration("/api/**", cors);
         return source;
     }

@@ -145,6 +145,13 @@ public class ModerationService {
         if (user.getAccountStatus() != status) {
             db.sql("update users set account_status = :status where id = :id and role = 'USER'")
                     .param("status", status.name()).param("id", id).update();
+            if (status == AccountStatus.SUSPENDED) {
+                db.sql("""
+                        delete from interaction_contact_shares where interaction_id in (
+                            select id from interactions where sender_id = :id or receiver_id = :id
+                        )
+                        """).param("id", id).update();
+            }
         }
         return new AccountState(id, status);
     }
