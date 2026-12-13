@@ -60,7 +60,8 @@ describe('Espace compte', () => {
     mocks.bloodRequests.mockResolvedValue(emptyPage)
     mocks.create.mockImplementation(() => ({ me: mocks.me, onboard: mocks.onboard, switchMode: mocks.switchMode,
       workspaces: { donorProfile: mocks.donorProfile, saveDonor: mocks.saveDonor, bloodRequests: mocks.bloodRequests,
-        sendOffer: mocks.sendOffer, reports: async () => emptyPage } }))
+        sendOffer: mocks.sendOffer, reports: async () => emptyPage, donors: async () => emptyPage,
+        ownRequests: async () => emptyPage, interactions: async () => emptyPage } }))
   })
   afterEach(cleanup)
 

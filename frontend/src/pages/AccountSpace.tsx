@@ -8,6 +8,11 @@ import BloodRequestsPage from './donor/BloodRequestsPage'
 import DonorDashboard from './donor/DonorDashboard'
 import DonorInteractionsPage from './donor/DonorInteractionsPage'
 import DonorProfilePage from './donor/DonorProfilePage'
+import CreateRequestPage from './requester/CreateRequestPage'
+import DonorDirectoryPage from './requester/DonorDirectoryPage'
+import OwnRequestsPage from './requester/OwnRequestsPage'
+import RequesterDashboard from './requester/RequesterDashboard'
+import RequesterInteractionsPage from './requester/RequesterInteractionsPage'
 
 const memberSpaces = {
   DONOR: { slug: 'donor', label: 'donneur' },
@@ -68,27 +73,34 @@ export function AccountSpace({ account, api, changeMode }: {
       setBusy(false)
     }
   }
-  if (space !== current.slug || (section && (!isDonor || !['demandes', 'interactions', 'profil'].includes(section)))) {
+  const sections = isAdmin ? [] : isDonor ? ['demandes', 'interactions', 'profil'] : ['donneurs', 'annonces', 'creer', 'interactions']
+  if (space !== current.slug || (section && !sections.includes(section))) {
     return <Navigate to={dashboardPath} replace />
   }
 
-  let page = <section className="account-panel">
-    <h1>Espace demandeur</h1><p>Bonjour, {account.displayName}.</p>
-  </section>
+  let page
   if (isAdmin) page = <AdminReportsPage api={api} />
-  if (isDonor) {
+  else if (isDonor) {
     switch (section) {
       case 'demandes': page = <BloodRequestsPage api={api} userId={account.id} />; break
       case 'interactions': page = <DonorInteractionsPage api={api} />; break
       case 'profil': page = <DonorProfilePage api={api} />; break
       default: page = <DonorDashboard api={api} displayName={account.displayName} />
     }
+  } else {
+    switch (section) {
+      case 'donneurs': page = <DonorDirectoryPage api={api} accountId={account.id} />; break
+      case 'annonces': page = <OwnRequestsPage api={api} accountId={account.id} />; break
+      case 'creer': page = <CreateRequestPage api={api} />; break
+      case 'interactions': page = <RequesterInteractionsPage api={api} accountId={account.id} />; break
+      default: page = <RequesterDashboard api={api} accountId={account.id} displayName={account.displayName} />
+    }
   }
 
   return <>
     <div className="workspace-shell">
       <aside className="workspace-sidebar">
-        <AccountNavigation dashboardPath={dashboardPath} donor={isDonor} />
+        <AccountNavigation dashboardPath={dashboardPath} mode={isAdmin ? 'ADMIN' : account.activeMode} />
         {!isAdmin && <button className="account-action" type="button" disabled={busy} onClick={() => void change()}>
           Passer en mode {memberSpaces[next].label}
         </button>}
