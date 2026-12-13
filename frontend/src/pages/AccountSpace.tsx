@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { HeartPulse, Search } from 'lucide-react'
 import { Navigate, useParams } from 'react-router-dom'
 import AccountNavigation from '../components/common/AccountNavigation'
 import type { BloodlinkApi } from '../api/bloodlink'
@@ -15,9 +16,9 @@ import RequesterDashboard from './requester/RequesterDashboard'
 import RequesterInteractionsPage from './requester/RequesterInteractionsPage'
 
 const memberSpaces = {
-  DONOR: { slug: 'donor', label: 'donneur' },
-  REQUESTER: { slug: 'requester', label: 'demandeur' },
-} satisfies Record<UserMode, { slug: string; label: string }>
+  DONOR: { slug: 'donor', label: 'Donneur', icon: HeartPulse },
+  REQUESTER: { slug: 'requester', label: 'Demandeur', icon: Search },
+}
 
 const adminSpace = { slug: 'admin', label: 'administration' }
 
@@ -99,12 +100,20 @@ export function AccountSpace({ account, api, changeMode }: {
 
   return <>
     <div className="workspace-shell">
-      <aside className="workspace-sidebar">
+      <aside className={isAdmin ? 'workspace-sidebar' : 'workspace-sidebar workspace-sidebar--member'}>
+        {!isAdmin && <div className="workspace-mode" role="group" aria-label="Mode d’utilisation">
+          {(['DONOR', 'REQUESTER'] as const).map(mode => {
+            const { label, icon: Icon } = memberSpaces[mode]
+            const active = account.activeMode === mode
+            return <button key={mode} type="button" aria-pressed={active} disabled={busy}
+              onClick={() => { if (!active && !busy) void change() }}>
+              <Icon size={16} aria-hidden="true" />{label}
+            </button>
+          })}
+        </div>}
+        {busy && <p className="workspace-mode-status" role="status">Changement de mode…</p>}
+        {error && <p className="workspace-mode-status" role="alert">Le changement de mode n’a pas été confirmé. Réessayez.</p>}
         <AccountNavigation dashboardPath={dashboardPath} mode={isAdmin ? 'ADMIN' : account.activeMode} />
-        {!isAdmin && <button className="account-action" type="button" disabled={busy} onClick={() => void change()}>
-          Passer en mode {memberSpaces[next].label}
-        </button>}
-        {error && <p role="alert">Le changement de mode n’a pas été confirmé. Réessayez.</p>}
       </aside>
       <div className="workspace-stack">{page}</div>
     </div>

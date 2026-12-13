@@ -204,3 +204,7 @@ Attendre `200` pour le compte, le flux et les interactions d’un USER actif, et
 La tête distante `work_yahya` vérifiée est `1a7edd386a405cf4c9e5841ca917bfa174a29225`. Elle est ancêtre du HEAD local, avec zéro commit distant exclusif et douze commits locaux exclusifs. La publication proposée vise `HEAD:refs/heads/work_yahya` après confirmation. Elle attend la revérification du SHA distant et de l’ascendance. Le seul changement local supplémentaire est ce suivi. Les sauvegardes, fichiers `.env`, journaux et sorties de build restent locaux.
 
 Une fois `work_yahya` publiée, Anas peut récupérer le backend dans un checkout séparé avec `git fetch origin work_yahya` puis `git worktree add --detach ../bloodlink-yahya-backend origin/work_yahya` depuis son dépôt. Dans ce checkout, préparer son propre `backend/.env` d’après le modèle versionné, contrôler et sauvegarder sa base locale, puis lancer depuis `backend` la commande `.\mvnw.cmd -B -ntp "-Dspring-boot.run.profiles=dev" spring-boot:run`. Flyway applique les migrations manquantes au démarrage. Anas doit contrôler l’historique V1 à V5 et l’absence d’échec avant la recette DONOR/ADMIN avec sa propre instance et ses comptes Clerk de développement.
+
+## Lot 5D — Périmètre de livraison finale
+
+La livraison finale couvre les parcours DONOR et REQUESTER. La finalisation et la recette complète d’ADMIN sont reportées. L’espace ADMIN existant, son backend, le rôle, les routes, les contrôles d’accès et les signalements restent disponibles selon les règles actuelles.
