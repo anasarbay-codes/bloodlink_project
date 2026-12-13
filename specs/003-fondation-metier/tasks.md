@@ -47,7 +47,7 @@ Tâches futures, soumises à validation explicite. Chaque ligne donne le respons
 
 ## Phase 7 — Dashboards, partage et recette · P0
 
-- [ ] T028 [P] — **Yahya** · Prérequis T003. Dashboard REQUESTER sur fixtures, raccourcis vers annuaire, création, annonces et interactions. Réutiliser les API de listes, raccorder client et navigation après T004 et T005.
+- [x] T028 [P] — **Yahya** · Prérequis T003. Dashboard REQUESTER sur fixtures, raccourcis vers annuaire, création, annonces et interactions. Réutiliser les API de listes, raccorder client et navigation après T004 et T005.
 - [ ] T029 [P] — **Anas** · Prérequis T003. Dashboard DONOR sur fixtures, raccourcis vers demandes, profil et interactions. Réutiliser les API existantes, raccorder client et navigation après T004 et T005.
 - [ ] T030 — **Yahya**, interface DONOR et revue par Anas · Prérequis T008 pour le stockage et T017 pour l’intégration API. Inclure le stockage validé dans T008 avant application de V4. Tester absence de divulgation automatique, consentement, retrait, isolation et suspension. Après application de V4, toute évolution de schéma passe par une migration additive.
 
