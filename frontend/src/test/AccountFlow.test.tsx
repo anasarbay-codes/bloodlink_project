@@ -60,7 +60,8 @@ describe('Espace compte', () => {
     mocks.bloodRequests.mockResolvedValue(emptyPage)
     mocks.create.mockImplementation(() => ({ me: mocks.me, onboard: mocks.onboard, switchMode: mocks.switchMode,
       workspaces: { donorProfile: mocks.donorProfile, saveDonor: mocks.saveDonor, bloodRequests: mocks.bloodRequests,
-        sendOffer: mocks.sendOffer, reports: async () => emptyPage } }))
+        sendOffer: mocks.sendOffer, reports: async () => emptyPage, donors: async () => emptyPage,
+        ownRequests: async () => emptyPage, interactions: async () => emptyPage } }))
   })
   afterEach(cleanup)
 
@@ -93,13 +94,38 @@ describe('Espace compte', () => {
     let resolve!: (value: Account) => void
     mocks.switchMode.mockReturnValue(new Promise<Account>(done => { resolve = done }))
     render(view())
-    fireEvent.click(await screen.findByRole('button', { name: 'Passer en mode demandeur' }))
+    const requester = await screen.findByRole('button', { name: 'Demandeur' }) as HTMLButtonElement
+    const donorChoice = screen.getByRole('button', { name: 'Donneur' }) as HTMLButtonElement
+    expect(donorChoice.getAttribute('aria-pressed')).toBe('true')
+    expect(requester.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(donorChoice)
+    expect(mocks.switchMode).not.toHaveBeenCalled()
+    fireEvent.click(requester)
+    expect(mocks.switchMode).toHaveBeenCalledExactlyOnceWith('REQUESTER')
+    expect(donorChoice.disabled).toBe(true)
+    expect(requester.disabled).toBe(true)
+    expect(donorChoice.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText('Changement de mode…')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Espace donneur' })).toBeTruthy()
     resolve({ ...donor, activeMode: 'REQUESTER' })
     expect(await screen.findByRole('heading', { name: 'Espace demandeur' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Demandeur' }).getAttribute('aria-pressed')).toBe('true')
     const dashboard = screen.getByRole('link', { name: 'Tableau de bord' })
     expect(dashboard.getAttribute('href')).toBe('/account/requester')
     expect(dashboard.getAttribute('aria-current')).toBe('page')
+  })
+
+  it('revient du mode demandeur au tableau de bord donneur après confirmation', async () => {
+    session('A')
+    mocks.me.mockResolvedValue({ ...donor, activeMode: 'REQUESTER' })
+    mocks.switchMode.mockResolvedValue(donor)
+    render(view('/account/requester'))
+    expect((await screen.findByRole('button', { name: 'Demandeur' })).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Donneur' }))
+    expect(await screen.findByRole('heading', { name: 'Espace donneur' })).toBeTruthy()
+    expect(mocks.switchMode).toHaveBeenCalledExactlyOnceWith('DONOR')
+    expect(screen.getByRole('button', { name: 'Donneur' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('link', { name: 'Tableau de bord' }).getAttribute('aria-current')).toBe('page')
   })
 
   it('redirige un utilisateur vers son espace actif depuis une route ADMIN', async () => {
@@ -165,7 +191,7 @@ describe('Espace compte', () => {
     mocks.me.mockResolvedValueOnce(donor).mockResolvedValue({ ...donor, activeMode: 'REQUESTER' })
     mocks.switchMode.mockRejectedValue(new Error('timeout'))
     render(view())
-    fireEvent.click(await screen.findByRole('button', { name: 'Passer en mode demandeur' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Demandeur' }))
     expect(await screen.findByRole('heading', { name: 'Espace demandeur' })).toBeTruthy()
     expect(mocks.me).toHaveBeenCalledTimes(2)
   })
@@ -175,7 +201,7 @@ describe('Espace compte', () => {
     mocks.me.mockResolvedValueOnce(donor).mockRejectedValue({ code: 'SERVICE_UNAVAILABLE' })
     mocks.switchMode.mockRejectedValue(new Error('timeout'))
     render(view())
-    fireEvent.click(await screen.findByRole('button', { name: 'Passer en mode demandeur' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Demandeur' }))
     expect((await screen.findByRole('alert')).textContent).toContain('n’a pas été confirmé')
     expect(screen.getByRole('heading', { name: 'Espace donneur' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Espace demandeur' })).toBeNull()
@@ -186,10 +212,10 @@ describe('Espace compte', () => {
     mocks.me.mockResolvedValueOnce(donor).mockRejectedValue({ code: 'ACCOUNT_SUSPENDED' })
     mocks.switchMode.mockRejectedValue(new Error('account suspended'))
     render(view())
-    fireEvent.click(await screen.findByRole('button', { name: 'Passer en mode demandeur' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Demandeur' }))
     expect(await screen.findByText('Votre compte est suspendu.')).toBeTruthy()
     expect(screen.queryByText('Bonjour, Alice.')).toBeNull()
-    expect(screen.queryByRole('button', { name: /passer en mode/i })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Mode d’utilisation' })).toBeNull()
   })
 
   it('masque immédiatement le compte si le switch confirme la suspension', async () => {
@@ -197,7 +223,7 @@ describe('Espace compte', () => {
     mocks.me.mockResolvedValueOnce(donor).mockRejectedValue({ code: 'SERVICE_UNAVAILABLE' })
     mocks.switchMode.mockRejectedValue({ code: 'ACCOUNT_SUSPENDED' })
     render(view())
-    fireEvent.click(await screen.findByRole('button', { name: 'Passer en mode demandeur' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Demandeur' }))
     expect(await screen.findByText('Votre compte est suspendu.')).toBeTruthy()
     expect(screen.queryByText('Bonjour, Alice.')).toBeNull()
     expect(mocks.me).toHaveBeenCalledTimes(1)
@@ -208,7 +234,7 @@ describe('Espace compte', () => {
     mocks.me.mockResolvedValue({ ...donor, role: 'ADMIN' })
     const app = render(view())
     expect(await screen.findByRole('heading', { name: 'Espace administration' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /passer en mode/i })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Mode d’utilisation' })).toBeNull()
     mocks.state = { isLoaded: true, isSignedIn: false, session: null }
     app.rerender(view())
     expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeTruthy()
