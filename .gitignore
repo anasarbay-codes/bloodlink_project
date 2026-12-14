@@ -22,3 +22,9 @@ backend/src/main/resources/application-local.properties
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Specification and documentation
+.specify/
+docs/
+specs/
+.agents/
